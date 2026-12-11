@@ -131,7 +131,7 @@ function isoWeek(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 
 function fmtLong(d){ return DAYS[d.getDay()] + ', ' + d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); }
 function fmtShort(d){ return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }); }
 const active = () => S.habits.filter((h) => h.status !== 'archiviert');
-const isPlanDay = () => S.settings.planDay === null || S.settings.planDay === undefined || today().getDay() === Number(S.settings.planDay);
+const isPlanDay = () => true; // Bearbeiten ist jederzeit erlaubt
 function levelOf(habitId, k){ return (S.logs[k] || {})[habitId] || null; }
 function startOf(h){ return parseKey(h.created); }
 
@@ -197,9 +197,8 @@ function renderHeute(app){
 function renderListe(app){
   const hs = S.habits.filter((h) => h.status !== 'archiviert');
   const arch = S.habits.filter((h) => h.status === 'archiviert');
-  let html = '<div class="head"><div><div class="sub">' + (S.settings.planDay != null ? 'Planungstag: ' + DAYS[S.settings.planDay] : 'Planungstag noch nicht gewählt') + '</div><h1>Gewohnheiten</h1></div>' +
+  let html = '<div class="head"><div><div class="sub">' + (S.settings.planDay != null ? 'Wochen-Audit: ' + DAYS[S.settings.planDay] : 'Jederzeit änderbar') + '</div><h1>Gewohnheiten</h1></div>' +
     '<button type="button" class="icon-btn" id="set" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
-  if (!isPlanDay()) html += '<div class="lock">Bestehende Gewohnheiten sind festgelegt. Ändern kannst du sie am ' + DAYS[S.settings.planDay] + '. Neue kannst du jederzeit anlegen.</div>';
   if (!hs.length) html += '<div class="card empty">Hier erscheinen deine Gewohnheiten.</div>';
   hs.forEach((h) => {
     html += '<div class="card"><div class="list-item"><div><h2>' + esc(h.name) + '</h2><div class="meta">' + (h.type === 'ersetzen' ? 'Ersetzt: ' + esc((h.replace || {}).old || '–') : 'Aufbauen') + (h.status === 'pausiert' ? ' · pausiert' : '') + '</div></div>' +
@@ -221,7 +220,7 @@ function renderForm(app){
   const dis = locked ? ' disabled' : '';
   const f = (id, label, val, ph) => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" value="' + esc(val || '') + '" placeholder="' + esc(ph) + '"' + dis + '></div>';
   let html = '<div class="head"><button type="button" class="icon-btn" id="back" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="sub">' + (existing ? 'Gewohnheit' : 'Neue Gewohnheit') + '</span></div>' +
-    '<div><h1>Einmal entscheiden</h1><p class="lead" style="margin-top:4px">Danach steht die Gewohnheit bis zu deinem Planungstag. Flexibel bleibt nur die Stufe.</p></div>';
+    '<div><h1>Einmal entscheiden</h1><p class="lead" style="margin-top:4px">Leg fest, was, wann und wo. Anpassen kannst du jederzeit – im Alltag flexibel bleibt die Stufe.</p></div>';
   if (locked) html += '<div class="lock">Festgelegt. Ändern kannst du diese Gewohnheit am ' + DAYS[S.settings.planDay] + '.</div>';
   html += '<div class="seg" role="group" aria-label="Typ"><button type="button" data-type="aufbauen" class="' + (h.type !== 'ersetzen' ? 'on' : '') + '"' + dis + '>Aufbauen</button><button type="button" data-type="ersetzen" class="' + (h.type === 'ersetzen' ? 'on' : '') + '"' + dis + '>Ersetzen</button></div>';
   html += '<div class="card" id="replaceCard"' + (h.type === 'ersetzen' ? '' : ' hidden') + '><span class="sec-title">Was ersetzt du?</span>' +
@@ -239,7 +238,7 @@ function renderForm(app){
     f('lv_normal', 'Normal', h.levels.normal, 'Deine Version für normale Tage') +
     f('lv_stretch', 'Stretch', h.levels.stretch, 'Deine Version für gute Tage') + '</div>';
   html += '<div class="card"><span class="sec-title">Belohnung</span>' + f('reward', 'Beim Abhaken', h.reward, 'Was gönnst du dir?') + '</div>';
-  if (!locked) html += '<button type="button" class="btn" id="saveH">Entscheidung festlegen</button>';
+  if (!locked) html += '<button type="button" class="btn" id="saveH">Speichern</button>';
   if (existing && !locked) {
     html += '<div style="display:flex;gap:16px;justify-content:center"><button type="button" class="link" id="pause">' + (existing.status === 'pausiert' ? 'Fortsetzen' : 'Pausieren') + '</button><button type="button" class="link danger" id="archive">Archivieren</button></div>';
   }
@@ -263,8 +262,8 @@ function renderForm(app){
     if (existing) Object.assign(existing, data);
     else S.habits.push(Object.assign({ id: uid(), status: 'aktiv', created: dkey(today()) }, data));
     save();
-    toast(S.settings.planDay != null ? 'Festgelegt bis ' + DAYS[S.settings.planDay] : 'Festgelegt – wähle noch deinen Planungstag');
-    go(S.settings.planDay != null ? 'heute' : 'settings');
+    toast('Gespeichert');
+    go(existing ? 'gewohnheiten' : 'heute');
   });
   if (existing) {
     $('#pause', app).addEventListener('click', () => { existing.status = existing.status === 'pausiert' ? 'aktiv' : 'pausiert'; save(); go('gewohnheiten'); });
@@ -342,7 +341,7 @@ function renderWoche(app){
     });
     html += '<div class="legend"><span><i style="background:var(--lv-baseline)"></i>Baseline</span><span><i style="background:var(--lv-normal)"></i>Normal</span><span><i style="background:var(--lv-stretch)"></i>Stretch</span><span><i style="border:1px dashed #B5B3AC"></i>Verpasst</span></div></div>';
     stats.filter((x) => x.s.missed >= 3).forEach(({ h, s }) => {
-      html += '<div class="hint"><b>Das System passt noch nicht ganz</b><span>' + esc(h.name) + ': Baseline an ' + s.missed + ' Tagen verpasst. Am Planungstag Uhrzeit oder Baseline anpassen?</span></div>';
+      html += '<div class="hint"><b>Das System passt noch nicht ganz</b><span>' + esc(h.name) + ': Baseline an ' + s.missed + ' Tagen verpasst. Uhrzeit oder Baseline anpassen?</span></div>';
     });
   }
   app.innerHTML = html;
@@ -353,8 +352,8 @@ function renderWoche(app){
 /* ---------- Einstellungen ---------- */
 function renderSettings(app){
   let html = '<div class="head"><button type="button" class="icon-btn" id="back" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="sub">Einstellungen</span></div><h1>Einstellungen</h1>';
-  const pdLocked = S.settings.planDay != null && !isPlanDay();
-  html += '<div class="card"><span class="sec-title">Planungstag</span><p class="lead">Nur an diesem Tag lassen sich bestehende Gewohnheiten ändern.</p>' +
+  const pdLocked = false;
+  html += '<div class="card"><span class="sec-title">Tag für das Wochen-Audit</span><p class="lead">An diesem Tag schaust du auf die Woche und passt an, was nicht geklappt hat. Ändern kannst du deine Gewohnheiten trotzdem jederzeit.</p>' +
     '<div class="field"><label for="planDay">Wochentag</label><select id="planDay"' + (pdLocked ? ' disabled' : '') + '><option value="">Bitte wählen</option>' +
     [1,2,3,4,5,6,0].map((d) => '<option value="' + d + '"' + (String(S.settings.planDay) === String(d) ? ' selected' : '') + '>' + DAYS[d] + '</option>').join('') + '</select></div>' +
     (pdLocked ? '<div class="lock">Auch der Planungstag lässt sich nur am Planungstag ändern.</div>' : '') + '</div>';
@@ -366,7 +365,7 @@ function renderSettings(app){
     '<div class="grid2"><button type="button" class="btn sec" id="export">Exportieren</button><button type="button" class="btn sec" id="importBtn">Importieren</button></div><input type="file" id="importFile" accept="application/json" hidden></div>';
   app.innerHTML = html;
   $('#back', app).addEventListener('click', () => go('gewohnheiten'));
-  $('#planDay', app).addEventListener('change', (e) => { S.settings.planDay = e.target.value === '' ? null : Number(e.target.value); save(); toast('Planungstag gespeichert'); });
+  $('#planDay', app).addEventListener('change', (e) => { S.settings.planDay = e.target.value === '' ? null : Number(e.target.value); save(); toast('Gespeichert'); });
   app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { S.prompts = S.prompts.filter((p) => p.id !== b.dataset.del); save(); render(); }));
   $('#export', app).addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });

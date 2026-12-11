@@ -143,7 +143,7 @@ function toast(msg){
 }
 
 /* ---------- Navigation ---------- */
-let view = { tab: 'heute', edit: null, weekOffset: 0 };
+let view = { tab: 'heute', edit: null, weekOffset: 0, refTab: 'heute', archQ: null };
 function go(tab, extra){ view = Object.assign({ tab, edit: null, weekOffset: 0 }, extra || {}); render(); window.scrollTo(0,0); }
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 
@@ -272,11 +272,38 @@ function renderForm(app){
 }
 
 /* ---------- Abend-Reflexion (Prinzip 3) ---------- */
+const REF_FIXED = [['worked','Was hat funktioniert?'],['broke','Was ist kaputtgegangen?'],['adjust','Kleinste Anpassung für morgen']];
+function refSeg(){
+  return '<div class="seg" role="tablist" aria-label="Reflexion"><button type="button" data-rt="heute" class="' + (view.refTab !== 'archiv' ? 'on' : '') + '">Heute</button><button type="button" data-rt="archiv" class="' + (view.refTab === 'archiv' ? 'on' : '') + '">Archiv</button></div>';
+}
+function bindSeg(app){
+  app.querySelectorAll('[data-rt]').forEach((b) => b.addEventListener('click', () => { view.refTab = b.dataset.rt; render(); window.scrollTo(0,0); }));
+}
+function renderArchiv(app){
+  const qs = REF_FIXED.map(([id, t]) => ({ id, text: t, get: (r) => r[id] }))
+    .concat(S.prompts.map((p) => ({ id: 'p_' + p.id, text: p.text, get: (r) => (r.prompts || {})[p.id] })));
+  if (!qs.find((q) => q.id === view.archQ)) view.archQ = qs[0].id;
+  const q = qs.find((x) => x.id === view.archQ);
+  const entries = Object.keys(S.reflections).sort().reverse()
+    .map((d) => ({ d, a: (q.get(S.reflections[d]) || '').trim() })).filter((e) => e.a);
+  let html = '<div><div class="sub">Alle Antworten zu einer Frage</div><h1>Reflexion</h1></div>' + refSeg() +
+    '<div class="field"><label for="archQ">Frage</label><select id="archQ">' + qs.map((x) => '<option value="' + x.id + '"' + (x.id === q.id ? ' selected' : '') + '>' + esc(x.text) + '</option>').join('') + '</select></div>';
+  if (!entries.length) html += '<div class="card empty">Zu dieser Frage gibt es noch keine Antworten.</div>';
+  else html += '<div class="sub">' + entries.length + (entries.length === 1 ? ' Antwort' : ' Antworten') + ', neueste zuerst</div>';
+  entries.forEach((e) => {
+    const dt = parseKey(e.d);
+    html += '<div class="card" style="gap:6px"><span class="sub" style="font-weight:600">' + esc(DAYS[dt.getDay()] + ', ' + dt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })) + '</span><p style="font-size:15px;line-height:1.45;white-space:pre-wrap">' + esc(e.a) + '</p></div>';
+  });
+  app.innerHTML = html;
+  bindSeg(app);
+  $('#archQ', app).addEventListener('change', (ev) => { view.archQ = ev.target.value; render(); });
+}
 function renderReflexion(app){
+  if (view.refTab === 'archiv') return renderArchiv(app);
   const k = dkey(today());
   const r = S.reflections[k] || { prompts: {} };
   const ta = (id, label, val, ph) => '<div class="field"><label for="' + id + '" style="font-size:13px;color:var(--ink)">' + label + '</label><textarea id="' + id + '" rows="2" placeholder="' + esc(ph) + '">' + esc(val || '') + '</textarea></div>';
-  let html = '<div><div class="sub">' + esc(fmtLong(today())) + ' · 2 Minuten</div><h1>Abend-Reflexion</h1></div>' +
+  let html = '<div><div class="sub">' + esc(fmtLong(today())) + ' · 2 Minuten</div><h1>Abend-Reflexion</h1></div>' + refSeg() +
     '<p class="lead">Genau eine kleine Anpassung für morgen. Nicht den ganzen Plan umwerfen.</p>' +
     '<div class="card">' + ta('worked', '1. Was hat funktioniert?', r.worked, 'Deine Antwort') + ta('broke', '2. Was ist kaputtgegangen?', r.broke, 'Deine Antwort') + ta('adjust', '3. Kleinste Anpassung für morgen', r.adjust, 'Genau eine Änderung') + '</div>';
   html += '<div class="card"><span class="sub" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Eigene Selbst-Prompts</span>';
@@ -287,6 +314,7 @@ function renderReflexion(app){
   const last = Object.keys(S.reflections).filter((x) => x < k && S.reflections[x].adjust).sort().pop();
   if (last) html += '<div class="card"><span class="sub">Deine Anpassung vom ' + esc(fmtShort(parseKey(last))) + '</span><p style="font-size:14px;line-height:1.45">' + esc(S.reflections[last].adjust) + '</p></div>';
   app.innerHTML = html;
+  bindSeg(app);
   const collect = () => {
     const v = (id) => ($('#' + id, app) ? $('#' + id, app).value.trim() : '');
     const prompts = {}; S.prompts.forEach((p) => { prompts[p.id] = v('p_' + p.id); });

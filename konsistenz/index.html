@@ -90,7 +90,8 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .prompt-row{display:flex;gap:8px;align-items:center}
 .prompt-row input{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font:inherit;font-size:13px;font-weight:500;line-height:1.3;text-align:left;min-height:40px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--soft);cursor:pointer;max-width:100%}
+.chip{font:inherit;font-size:13px;font-weight:500;line-height:1.3;text-align:left;min-height:40px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--soft);cursor:pointer;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.group-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .link{font:inherit;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;padding:8px 0;min-height:44px}
 .danger{color:#B42318}
@@ -146,7 +147,7 @@ function toast(msg){
 }
 
 /* ---------- Navigation ---------- */
-let view = { tab: 'heute', edit: null, weekOffset: 0, refTab: 'heute', archQ: null, refDay: null };
+let view = { tab: 'heute', edit: null, weekOffset: 0, refTab: 'heute', archQ: null, refDay: null, delAsk: null };
 function go(tab, extra){ view = Object.assign({ tab, edit: null, weekOffset: 0 }, extra || {}); render(); window.scrollTo(0,0); }
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 
@@ -282,15 +283,45 @@ function refSeg(){
 function bindSeg(app){
   app.querySelectorAll('[data-rt]').forEach((b) => b.addEventListener('click', () => { view.refTab = b.dataset.rt; render(); window.scrollTo(0,0); }));
 }
+function chipList(list, q){
+  return '<div class="chips" role="group">' + list.map((x) => '<button type="button" class="chip' + (x.id === q.id ? ' on' : '') + '" data-q="' + x.id + '" aria-pressed="' + (x.id === q.id) + '" title="' + esc(x.text) + '">' + esc(x.text) + '</button>').join('') + '</div>';
+}
+function renderFragen(app){
+  let html = '<div class="head"><button type="button" class="icon-btn" id="back" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="sub">Reflexion</span></div>' +
+    '<div><h1>Eigene Fragen</h1><p class="lead" style="margin-top:4px">Ausgeblendete Fragen erscheinen nicht in der Reflexion. Ihre Antworten bleiben im Archiv.</p></div>';
+  if (!S.prompts.length) html += '<div class="card empty">Noch keine eigenen Fragen.</div>';
+  S.prompts.forEach((p) => {
+    const on = p.active !== false;
+    html += '<div class="card" style="gap:10px"><div class="field"><label for="t_' + p.id + '">Frage</label><input id="t_' + p.id + '" data-text="' + p.id + '" value="' + esc(p.text) + '"></div>' +
+      '<div class="list-item"><label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--ink);min-height:44px;cursor:pointer"><input type="checkbox" data-act="' + p.id + '"' + (on ? ' checked' : '') + ' style="width:20px;min-height:20px;height:20px;margin:0">In der Reflexion zeigen</label>' +
+      '<button type="button" class="link danger" data-del="' + p.id + '">' + (view.delAsk === p.id ? 'Wirklich löschen?' : 'Löschen') + '</button></div>' +
+      (view.delAsk === p.id ? '<p class="sub">Beim Löschen verschwinden auch die Antworten im Archiv. Nur ausblenden behält sie.</p>' : '') + '</div>';
+  });
+  html += '<div class="prompt-row"><input id="newPrompt" placeholder="Neue eigene Frage" aria-label="Neue eigene Frage"><button type="button" class="btn sec small" id="addPrompt">Hinzufügen</button></div>';
+  app.innerHTML = html;
+  $('#back', app).addEventListener('click', () => { view.refTab = 'heute'; view.delAsk = null; render(); });
+  app.querySelectorAll('[data-text]').forEach((i) => i.addEventListener('change', () => { const p = S.prompts.find((x) => x.id === i.dataset.text); const t = i.value.trim(); if (p && t) { p.text = t; save(); toast('Frage gespeichert'); } }));
+  app.querySelectorAll('[data-act]').forEach((c) => c.addEventListener('change', () => { const p = S.prompts.find((x) => x.id === c.dataset.act); if (p) { p.active = c.checked; save(); } }));
+  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.del;
+    if (view.delAsk !== id) { view.delAsk = id; render(); return; }
+    S.prompts = S.prompts.filter((p) => p.id !== id);
+    Object.values(S.reflections).forEach((r) => { if (r.prompts) delete r.prompts[id]; });
+    view.delAsk = null; save(); toast('Frage gelöscht'); render();
+  }));
+  $('#addPrompt', app).addEventListener('click', () => { const t = $('#newPrompt', app).value.trim(); if (!t) return; S.prompts.push({ id: uid(), text: t, active: true }); save(); render(); });
+}
 function renderArchiv(app){
-  const qs = REF_FIXED.map(([id, t]) => ({ id, text: t, get: (r) => r[id] }))
-    .concat(S.prompts.map((p) => ({ id: 'p_' + p.id, text: p.text, get: (r) => (r.prompts || {})[p.id] })));
+  const fixed = REF_FIXED.map(([id, t]) => ({ id, text: t, get: (r) => r[id] }));
+  const own = S.prompts.map((p) => ({ id: 'p_' + p.id, text: p.text + (p.active === false ? ' (ausgeblendet)' : ''), get: (r) => (r.prompts || {})[p.id] }));
+  const qs = fixed.concat(own);
   if (!qs.find((q) => q.id === view.archQ)) view.archQ = qs[0].id;
   const q = qs.find((x) => x.id === view.archQ);
   const entries = Object.keys(S.reflections).sort().reverse()
     .map((d) => ({ d, a: (q.get(S.reflections[d]) || '').trim() })).filter((e) => e.a);
   let html = '<div><div class="sub">Alle Antworten zu einer Frage</div><h1>Reflexion</h1></div>' + refSeg() +
-    '<div class="chips" role="group" aria-label="Frage wählen">' + qs.map((x) => '<button type="button" class="chip' + (x.id === q.id ? ' on' : '') + '" data-q="' + x.id + '" aria-pressed="' + (x.id === q.id) + '">' + esc(x.text) + '</button>').join('') + '</div>';
+    '<span class="group-label">Feste Fragen</span>' + chipList(fixed, q) +
+    (own.length ? '<span class="group-label">Eigene Fragen</span>' + chipList(own, q) : '');
   if (!entries.length) html += '<div class="card empty">Zu dieser Frage gibt es noch keine Antworten.</div>';
   else html += '<div class="sub">' + entries.length + (entries.length === 1 ? ' Antwort' : ' Antworten') + ', neueste zuerst</div>';
   entries.forEach((e) => {
@@ -303,6 +334,7 @@ function renderArchiv(app){
 }
 function renderReflexion(app){
   if (view.refTab === 'archiv') return renderArchiv(app);
+  if (view.refTab === 'fragen') return renderFragen(app);
   const day = view.refDay || (new Date().getHours() < 12 ? 'gestern' : 'heute');
   const rd = day === 'gestern' ? addDays(today(), -1) : today();
   const k = dkey(rd);
@@ -314,9 +346,11 @@ function renderReflexion(app){
     '<p class="lead">Genau eine kleine Anpassung für morgen. Nicht den ganzen Plan umwerfen.</p>' +
     '<div class="card">' + ta('worked', '1. Was hat funktioniert?', r.worked, 'Deine Antwort') + ta('broke', '2. Was ist kaputtgegangen?', r.broke, 'Deine Antwort') + ta('adjust', '3. Kleinste Anpassung für morgen', r.adjust, 'Genau eine Änderung') + '</div>';
   html += '<div class="card"><span class="sub" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Eigene Selbst-Prompts</span>';
-  S.prompts.forEach((p) => { html += ta('p_' + p.id, esc(p.text), (r.prompts || {})[p.id], 'Deine Antwort'); });
+  const act = S.prompts.filter((p) => p.active !== false);
+  act.forEach((p) => { html += ta('p_' + p.id, esc(p.text), (r.prompts || {})[p.id], 'Deine Antwort'); });
+  if (S.prompts.length > act.length) html += '<p class="sub">' + (S.prompts.length - act.length) + ' ausgeblendet</p>';
   html += '<div class="prompt-row"><input id="newPrompt" placeholder="Neue eigene Frage" aria-label="Neue eigene Frage"><button type="button" class="btn sec small" id="addPrompt">Hinzufügen</button></div>';
-  if (S.prompts.length) html += '<button type="button" class="link" id="managePrompts" style="align-self:flex-start">Fragen verwalten</button>';
+  if (S.prompts.length) html += '<button type="button" class="link" id="managePrompts" style="align-self:flex-start">Fragen bearbeiten, ausblenden, löschen</button>';
   html += '</div><button type="button" class="btn" id="saveR">Reflexion abschließen</button>';
   const last = Object.keys(S.reflections).filter((x) => x < k && S.reflections[x].adjust).sort().pop();
   if (last) html += '<div class="card"><span class="sub">Deine Anpassung vom ' + esc(fmtShort(parseKey(last))) + '</span><p style="font-size:14px;line-height:1.45">' + esc(S.reflections[last].adjust) + '</p></div>';
@@ -326,14 +360,14 @@ function renderReflexion(app){
   const hasContent = (r) => r && (r.worked || r.broke || r.adjust || Object.values(r.prompts || {}).some(Boolean));
   const collect = () => {
     const v = (id) => ($('#' + id, app) ? $('#' + id, app).value.trim() : '');
-    const prompts = {}; S.prompts.forEach((p) => { prompts[p.id] = v('p_' + p.id); });
+    const prompts = Object.assign({}, (S.reflections[k] || {}).prompts || {}); S.prompts.filter((p) => p.active !== false).forEach((p) => { prompts[p.id] = v('p_' + p.id); });
     S.reflections[k] = { worked: v('worked'), broke: v('broke'), adjust: v('adjust'), prompts };
   };
   $('#addPrompt', app).addEventListener('click', () => {
     const t = $('#newPrompt', app).value.trim(); if (!t) return;
     collect(); S.prompts.push({ id: uid(), text: t }); save(); render();
   });
-  if ($('#managePrompts', app)) $('#managePrompts', app).addEventListener('click', () => go('settings'));
+  if ($('#managePrompts', app)) $('#managePrompts', app).addEventListener('click', () => { collect(); if (hasContent(S.reflections[k])) save(); else delete S.reflections[k]; view.refTab = 'fragen'; render(); window.scrollTo(0,0); });
   $('#saveR', app).addEventListener('click', () => { collect(); save(); toast('Reflexion für ' + (day === 'gestern' ? 'gestern' : 'heute') + ' gespeichert'); });
 }
 
@@ -395,15 +429,14 @@ function renderSettings(app){
     [1,2,3,4,5,6,0].map((d) => '<option value="' + d + '"' + (String(S.settings.planDay) === String(d) ? ' selected' : '') + '>' + DAYS[d] + '</option>').join('') + '</select></div>' +
     (pdLocked ? '<div class="lock">Auch der Planungstag lässt sich nur am Planungstag ändern.</div>' : '') + '</div>';
   html += '<div class="card"><span class="sec-title">Eigene Selbst-Prompts</span>';
-  if (!S.prompts.length) html += '<p class="lead">Noch keine. Du legst sie in der Abend-Reflexion an.</p>';
-  S.prompts.forEach((p) => { html += '<div class="list-item"><span style="font-size:14px">' + esc(p.text) + '</span><button type="button" class="link danger" data-del="' + p.id + '">Entfernen</button></div>'; });
+  html += '<p class="lead">' + (S.prompts.length ? S.prompts.length + ' eigene Fragen.' : 'Noch keine.') + '</p><button type="button" class="btn sec" id="toFragen">Fragen verwalten</button>';
   html += '</div>';
   html += '<div class="card"><span class="sec-title">Daten</span><p class="lead">Alles liegt nur in diesem Browser auf diesem Gerät. Sichere es ab und zu als Datei.</p>' +
     '<div class="grid2"><button type="button" class="btn sec" id="export">Exportieren</button><button type="button" class="btn sec" id="importBtn">Importieren</button></div><input type="file" id="importFile" accept="application/json" hidden></div>';
   app.innerHTML = html;
   $('#back', app).addEventListener('click', () => go('gewohnheiten'));
   $('#planDay', app).addEventListener('change', (e) => { S.settings.planDay = e.target.value === '' ? null : Number(e.target.value); save(); toast('Gespeichert'); });
-  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { S.prompts = S.prompts.filter((p) => p.id !== b.dataset.del); save(); render(); }));
+  $('#toFragen', app).addEventListener('click', () => go('reflexion', { refTab: 'fragen' }));
   $('#export', app).addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'konsistenz-' + dkey(today()) + '.json'; a.click();

@@ -173,7 +173,7 @@ function renderHeute(app){
         const text = (h.levels || {})[lk];
         html += '<button type="button" class="lv ' + lk + (sel === lk ? ' on' : '') + '" data-h="' + h.id + '" data-l="' + lk + '" aria-pressed="' + (sel === lk) + '"' + (!text ? ' disabled' : '') + '><b>' + ll + '</b><span>' + esc(text || '–') + '</span></button>';
       });
-      html += '</div>' + (h.dod ? '<div class="meta">Erledigt, wenn: ' + esc(h.dod) + '</div>' : '') +
+      html += '</div>' + (h.dod ? '<div class="meta">Ziel: ' + esc(h.dod) + '</div>' : '') +
         (h.type === 'ersetzen' && h.replace ? '<div class="note">Statt ' + esc(h.replace.old || 'der alten Gewohnheit') + (h.replace.trigger ? ' (Auslöser: ' + esc(h.replace.trigger) + ')' : '') + ' → ' + esc(h.replace.substitute) + '</div>' : '') + '</section>';
     });
   }
@@ -232,7 +232,7 @@ function renderForm(app){
     f('name', 'Was?', h.name, 'Was willst du regelmäßig tun?') +
     '<div class="grid2">' + f('when', 'Wann?', h.when, 'Uhrzeit') + f('alt', 'Ausweichzeit', h.alt, 'Falls es nicht klappt') + '</div>' +
     '<div class="grid2">' + f('where', 'Wo?', h.where, 'Ort') + f('tool', 'Womit?', h.tool, 'Werkzeug, App') + '</div>' +
-    f('dod', 'Wann ist es erledigt?', h.dod, 'Woran erkennst du „erledigt“?') + '</div>';
+    f('dod', 'Dein eigentliches Ziel', h.dod, 'Was willst du an guten Tagen erreichen?') + '</div>';
   html += '<div class="card"><span class="sec-title">Die 3 Stufen</span><p class="note">Wie viele der letzten 14 Tage liefen nach Plan? Die Baseline muss auch an den anderen Tagen gehen.</p>' +
     f('lv_baseline', 'Baseline · an jedem Tag machbar (Pflicht)', h.levels.baseline, 'Die kleinste Version, die immer geht') +
     f('lv_normal', 'Normal', h.levels.normal, 'Deine Version für normale Tage') +

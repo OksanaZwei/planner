@@ -109,6 +109,7 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 <script>
 'use strict';
 const KEY = 'konsistenz-v1';
+const APP_VERSION = '8';
 const LEVELS = [['baseline','Baseline'],['normal','Normal'],['stretch','Stretch']];
 const DAYS = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const FUNCS = ['Erleichterung','Flucht','Belohnung','Übergang','Sonstiges'];
@@ -431,6 +432,7 @@ function renderSettings(app){
   html += '<div class="card"><span class="sec-title">Eigene Selbst-Prompts</span>';
   html += '<p class="lead">' + (S.prompts.length ? S.prompts.length + ' eigene Fragen.' : 'Noch keine.') + '</p><button type="button" class="btn sec" id="toFragen">Fragen verwalten</button>';
   html += '</div>';
+  html += '<p class="sub" style="text-align:center">App-Version ' + APP_VERSION + '</p>';
   html += '<div class="card"><span class="sec-title">Daten</span><p class="lead">Alles liegt nur in diesem Browser auf diesem Gerät. Sichere es ab und zu als Datei.</p>' +
     '<div class="grid2"><button type="button" class="btn sec" id="export">Exportieren</button><button type="button" class="btn sec" id="importBtn">Importieren</button></div><input type="file" id="importFile" accept="application/json" hidden></div>';
   app.innerHTML = html;

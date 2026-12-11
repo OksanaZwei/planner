@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2F4FD8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Konsistenz">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Konsistenz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Konsistenz-App: Gewohnheiten nach den 5 Prinzipien (Bad Day Plan, Belohnen/Ersetzen, Feedback-Schleife, einmal entscheiden, Verhalten tracken). Daten nur lokal (localStorage). */
+:root{
+  --bg:#F5F4F0; --surface:#FFFFFF; --ink:#1C1C1E; --muted:#5E5E66; --soft:#44444C; --line:#E6E4DE; --field:#D8D6D0;
+  --accent:#2F4FD8; --accent-ink:#FFFFFF;
+  --lv-baseline:#D9E3FF; --lv-baseline-ink:#1C2A66;
+  --lv-normal:#6F8DF0; --lv-normal-ink:#FFFFFF;
+  --lv-stretch:#2F4FD8; --lv-stretch-ink:#FFFFFF;
+  --ok-bg:#E7F0E4; --ok-ink:#22562A; --hint-bg:#FFF6EC; --hint-line:#F1D9BC; --hint-ink:#6B3A0C;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:Inter,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 18px 24px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-family:var(--f-display);font-size:30px;font-weight:700}
+h2{margin:0;font-size:15px;font-weight:600}
+p{margin:0}
+.sub{font-size:13px;color:var(--muted)}
+.lead{font-size:14px;color:var(--soft);line-height:1.45}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.meta{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{font-size:11px;font-weight:600;padding:4px 8px;border-radius:999px;background:#EFEEEA;color:var(--muted);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lv{font:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:64px;padding:9px;border-radius:12px;border:1px solid #E0DED8;background:#FAFAF8;color:#2A2A30;cursor:pointer}
+.lv b{font-size:11px;letter-spacing:.02em;text-transform:uppercase}
+.lv span{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.lv.on.baseline{background:var(--lv-baseline);border-color:var(--lv-baseline);color:var(--lv-baseline-ink)}
+.lv.on.normal{background:var(--lv-normal);border-color:var(--lv-normal);color:var(--lv-normal-ink)}
+.lv.on.stretch{background:var(--lv-stretch);border-color:var(--lv-stretch);color:var(--lv-stretch-ink)}
+.lv:disabled{opacity:.45;cursor:default}
+.btn{font:inherit;font-size:16px;font-weight:600;min-height:52px;border:none;border-radius:14px;background:var(--ink);color:#fff;cursor:pointer;padding:0 16px}
+.btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line);font-size:14px;min-height:44px}
+.btn.small{font-size:13px;min-height:44px;padding:0 14px}
+.dashed{font:inherit;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;border:1.5px dashed #B5B3AC;background:transparent;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer}
+.icon-btn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink);cursor:pointer}
+label{font-size:12px;font-weight:600;color:var(--soft)}
+.field{display:flex;flex-direction:column;gap:5px}
+input,textarea,select{font:inherit;font-size:15px;color:var(--ink);width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--field);border-radius:10px;background:#fff}
+textarea{resize:vertical;line-height:1.4}
+input::placeholder,textarea::placeholder{color:#8A8880}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#EAE8E2;border-radius:12px;padding:4px}
+.seg button{font:inherit;font-size:13px;font-weight:500;min-height:40px;border:none;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600}
+.sec-title{font-size:13px;font-weight:600;color:var(--accent)}
+.note{font-size:13px;color:var(--soft);line-height:1.45;background:#F2F4FD;border-radius:10px;padding:10px 12px}
+.hint{background:var(--hint-bg);border:1px solid var(--hint-line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.hint b{font-size:13px;color:var(--hint-ink)}
+.hint span{font-size:13px;color:var(--soft);line-height:1.45}
+.empty{text-align:center;color:var(--muted);font-size:14px;line-height:1.5;padding:28px 12px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 36px);width:520px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:20}
+.toast[hidden]{display:none}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);padding:8px 8px calc(10px + env(safe-area-inset-bottom));z-index:10}
+nav.tabs button{font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:48px;border:none;background:none;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer}
+nav.tabs button.on{color:var(--accent);font-weight:600}
+.week{display:grid;grid-template-columns:minmax(90px,1.4fr) repeat(7,minmax(0,1fr));gap:4px;align-items:center}
+.day{font-size:11px;color:var(--muted);text-align:center}
+.day.today{color:var(--accent);font-weight:700}
+.cell{display:flex;align-items:center;justify-content:center;height:30px;border-radius:7px;font-size:11px;font-weight:600;background:#F2F1ED;color:#B5B3AC}
+.cell.baseline{background:var(--lv-baseline);color:var(--lv-baseline-ink)}
+.cell.normal{background:var(--lv-normal);color:var(--lv-normal-ink)}
+.cell.stretch{background:var(--lv-stretch);color:var(--lv-stretch-ink)}
+.cell.missed{background:transparent;border:1px dashed #B5B3AC;color:#8A8880}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #EFEEEA}
+.legend span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.list-item{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lock{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--hint-ink);background:var(--hint-bg);border:1px solid var(--hint-line);border-radius:12px;padding:10px 12px;line-height:1.4}
+.prompt-row{display:flex;gap:8px;align-items:center}
+.prompt-row input{flex:1}
+.link{font:inherit;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;padding:8px 0;min-height:44px}
+.danger{color:#B42318}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<nav class="tabs" aria-label="Bereiche">
+  <button data-tab="heute" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Heute</button>
+  <button data-tab="reflexion" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Reflexion</button>
+  <button data-tab="woche" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Woche</button>
+  <button data-tab="gewohnheiten" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Gewohnheiten</button>
+</nav>
+<script>
+'use strict';
+const KEY = 'konsistenz-v1';
+const LEVELS = [['baseline','Baseline'],['normal','Normal'],['stretch','Stretch']];
+const DAYS = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const FUNCS = ['Erleichterung','Flucht','Belohnung','Übergang','Sonstiges'];
+
+/* ---------- Speicher ---------- */
+function blank(){ return { habits: [], logs: {}, reflections: {}, prompts: [], settings: { planDay: null } }; }
+function load(){
+  try { const raw = localStorage.getItem(KEY); if (!raw) return blank(); return Object.assign(blank(), JSON.parse(raw)); }
+  catch (e) { return blank(); }
+}
+let S = load();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern nicht möglich'); } }
+
+/* ---------- Hilfen ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+function dkey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function parseKey(k){ const [y,m,d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+function today(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function monday(d){ const x = new Date(d); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); x.setHours(0,0,0,0); return x; }
+function isoWeek(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const y = new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); }
+function fmtLong(d){ return DAYS[d.getDay()] + ', ' + d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); }
+function fmtShort(d){ return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }); }
+const active = () => S.habits.filter((h) => h.status !== 'archiviert');
+const isPlanDay = () => S.settings.planDay === null || S.settings.planDay === undefined || today().getDay() === Number(S.settings.planDay);
+function levelOf(habitId, k){ return (S.logs[k] || {})[habitId] || null; }
+function startOf(h){ return parseKey(h.created); }
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8FB0FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>' + esc(msg) + '</span>';
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+/* ---------- Navigation ---------- */
+let view = { tab: 'heute', edit: null, weekOffset: 0 };
+function go(tab, extra){ view = Object.assign({ tab, edit: null, weekOffset: 0 }, extra || {}); render(); window.scrollTo(0,0); }
+document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === view.tab || (view.tab === 'form' && b.dataset.tab === 'gewohnheiten') || (view.tab === 'settings' && b.dataset.tab === 'gewohnheiten')));
+  const app = $('#app');
+  ({ heute: renderHeute, reflexion: renderReflexion, woche: renderWoche, gewohnheiten: renderListe, form: renderForm, settings: renderSettings })[view.tab](app);
+}
+
+/* ---------- Heute (Prinzip 1, 2, 5) ---------- */
+function renderHeute(app){
+  const k = dkey(today());
+  const hs = active().filter((h) => h.status === 'aktiv');
+  const doneCount = hs.filter((h) => levelOf(h.id, k)).length;
+  let html = '<div class="head"><div><div class="sub">' + esc(fmtLong(today())) + '</div><h1>Heute</h1></div>' +
+    (hs.length ? '<div style="text-align:right"><div class="sub">Erledigt</div><div style="font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--accent)">' + doneCount + ' / ' + hs.length + '</div></div>' : '') + '</div>';
+  if (!hs.length){
+    html += '<div class="card empty">Noch keine Gewohnheit angelegt.<br>Lege deine erste an – mit Baseline für schlechte Tage.</div>';
+  } else {
+    html += '<p class="lead">Jede Stufe zählt. Baseline ist ein Erfolg, kein Versagen.</p>';
+    hs.forEach((h) => {
+      const sel = levelOf(h.id, k);
+      const meta = [h.when, h.where, h.tool].filter(Boolean).join(' · ');
+      html += '<section class="card" aria-label="' + esc(h.name) + '"><div class="row"><div><h2>' + esc(h.name) + '</h2>' + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') + '</div>' +
+        '<span class="badge' + (sel ? ' ok' : '') + '">' + (sel ? 'Erledigt · ' + LEVELS.find((l) => l[0] === sel)[1] : 'Offen') + '</span></div><div class="levels">';
+      LEVELS.forEach(([lk, ll]) => {
+        const text = (h.levels || {})[lk];
+        html += '<button type="button" class="lv ' + lk + (sel === lk ? ' on' : '') + '" data-h="' + h.id + '" data-l="' + lk + '" aria-pressed="' + (sel === lk) + '"' + (!text ? ' disabled' : '') + '><b>' + ll + '</b><span>' + esc(text || '–') + '</span></button>';
+      });
+      html += '</div>' + (h.dod ? '<div class="meta">Erledigt, wenn: ' + esc(h.dod) + '</div>' : '') + '</section>';
+    });
+  }
+  html += '<button type="button" class="dashed" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Gewohnheit hinzufügen</button>';
+  app.innerHTML = html;
+  $('#add', app).addEventListener('click', () => go('form'));
+  app.querySelectorAll('.lv[data-h]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.h, lv = b.dataset.l;
+    S.logs[k] = S.logs[k] || {};
+    const was = S.logs[k][id];
+    if (was === lv) { delete S.logs[k][id]; } else { S.logs[k][id] = lv; }
+    save(); render();
+    if (!was && S.logs[k][id]) {
+      const h = S.habits.find((x) => x.id === id);
+      toast('Erledigt – Standard gehalten' + (h && h.reward ? ' · ' + h.reward : ''));
+    }
+  }));
+}
+
+/* ---------- Gewohnheiten-Liste ---------- */
+function renderListe(app){
+  const hs = S.habits.filter((h) => h.status !== 'archiviert');
+  const arch = S.habits.filter((h) => h.status === 'archiviert');
+  let html = '<div class="head"><div><div class="sub">' + (S.settings.planDay != null ? 'Planungstag: ' + DAYS[S.settings.planDay] : 'Planungstag noch nicht gewählt') + '</div><h1>Gewohnheiten</h1></div>' +
+    '<button type="button" class="icon-btn" id="set" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
+  if (!isPlanDay()) html += '<div class="lock">Bestehende Gewohnheiten sind festgelegt. Ändern kannst du sie am ' + DAYS[S.settings.planDay] + '. Neue kannst du jederzeit anlegen.</div>';
+  if (!hs.length) html += '<div class="card empty">Hier erscheinen deine Gewohnheiten.</div>';
+  hs.forEach((h) => {
+    html += '<div class="card"><div class="list-item"><div><h2>' + esc(h.name) + '</h2><div class="meta">' + (h.type === 'ersetzen' ? 'Ersetzt: ' + esc((h.replace || {}).old || '–') : 'Aufbauen') + (h.status === 'pausiert' ? ' · pausiert' : '') + '</div></div>' +
+      '<button type="button" class="btn sec small" data-edit="' + h.id + '">' + (isPlanDay() ? 'Bearbeiten' : 'Ansehen') + '</button></div></div>';
+  });
+  html += '<button type="button" class="dashed" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Gewohnheit hinzufügen</button>';
+  if (arch.length) html += '<div class="sub" style="margin-top:8px">Archiviert: ' + arch.map((h) => esc(h.name)).join(', ') + '</div>';
+  app.innerHTML = html;
+  $('#add', app).addEventListener('click', () => go('form'));
+  $('#set', app).addEventListener('click', () => go('settings'));
+  app.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => go('form', { edit: b.dataset.edit })));
+}
+
+/* ---------- Gewohnheit festlegen (Prinzip 4, 1, 2) ---------- */
+function renderForm(app){
+  const existing = view.edit ? S.habits.find((h) => h.id === view.edit) : null;
+  const h = existing ? JSON.parse(JSON.stringify(existing)) : { type: 'aufbauen', levels: {}, replace: {} };
+  const locked = !!existing && !isPlanDay();
+  const dis = locked ? ' disabled' : '';
+  const f = (id, label, val, ph) => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" value="' + esc(val || '') + '" placeholder="' + esc(ph) + '"' + dis + '></div>';
+  let html = '<div class="head"><button type="button" class="icon-btn" id="back" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="sub">' + (existing ? 'Gewohnheit' : 'Neue Gewohnheit') + '</span></div>' +
+    '<div><h1>Einmal entscheiden</h1><p class="lead" style="margin-top:4px">Danach steht die Gewohnheit bis zu deinem Planungstag. Flexibel bleibt nur die Stufe.</p></div>';
+  if (locked) html += '<div class="lock">Festgelegt. Ändern kannst du diese Gewohnheit am ' + DAYS[S.settings.planDay] + '.</div>';
+  html += '<div class="seg" role="group" aria-label="Typ"><button type="button" data-type="aufbauen" class="' + (h.type !== 'ersetzen' ? 'on' : '') + '"' + dis + '>Aufbauen</button><button type="button" data-type="ersetzen" class="' + (h.type === 'ersetzen' ? 'on' : '') + '"' + dis + '>Ersetzen</button></div>';
+  html += '<div class="card" id="replaceCard"' + (h.type === 'ersetzen' ? '' : ' hidden') + '><span class="sec-title">Was ersetzt du?</span>' +
+    f('r_old', 'Alte Gewohnheit', h.replace.old, 'Was willst du nicht mehr tun?') +
+    '<div class="field"><label for="r_func">Was hat sie dir gegeben?</label><select id="r_func"' + dis + '><option value="">Bitte wählen</option>' + FUNCS.map((x) => '<option' + (h.replace.func === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' +
+    f('r_trigger', 'Auslöser', h.replace.trigger, 'Wann kommt der Drang?') +
+    f('r_sub', 'Ersatz', h.replace.substitute, 'Was erfüllt denselben Zweck, nur besser?') + '</div>';
+  html += '<div class="card"><span class="sec-title">Die 5 Fragen</span>' +
+    f('name', 'Was?', h.name, 'Was willst du regelmäßig tun?') +
+    '<div class="grid2">' + f('when', 'Wann?', h.when, 'Uhrzeit') + f('alt', 'Ausweichzeit', h.alt, 'Falls es nicht klappt') + '</div>' +
+    '<div class="grid2">' + f('where', 'Wo?', h.where, 'Ort') + f('tool', 'Womit?', h.tool, 'Werkzeug, App') + '</div>' +
+    f('dod', 'Wann ist es erledigt?', h.dod, 'Woran erkennst du „erledigt“?') + '</div>';
+  html += '<div class="card"><span class="sec-title">Die 3 Stufen</span><p class="note">Wie viele der letzten 14 Tage liefen nach Plan? Die Baseline muss auch an den anderen Tagen gehen.</p>' +
+    f('lv_baseline', 'Baseline · an jedem Tag machbar (Pflicht)', h.levels.baseline, 'Die kleinste Version, die immer geht') +
+    f('lv_normal', 'Normal', h.levels.normal, 'Deine Version für normale Tage') +
+    f('lv_stretch', 'Stretch', h.levels.stretch, 'Deine Version für gute Tage') + '</div>';
+  html += '<div class="card"><span class="sec-title">Belohnung</span>' + f('reward', 'Beim Abhaken', h.reward, 'Was gönnst du dir?') + '</div>';
+  if (!locked) html += '<button type="button" class="btn" id="saveH">Entscheidung festlegen</button>';
+  if (existing && !locked) {
+    html += '<div style="display:flex;gap:16px;justify-content:center"><button type="button" class="link" id="pause">' + (existing.status === 'pausiert' ? 'Fortsetzen' : 'Pausieren') + '</button><button type="button" class="link danger" id="archive">Archivieren</button></div>';
+  }
+  app.innerHTML = html;
+  $('#back', app).addEventListener('click', () => go(existing ? 'gewohnheiten' : 'heute'));
+  app.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => {
+    app.querySelectorAll('[data-type]').forEach((x) => x.classList.toggle('on', x === b));
+    $('#replaceCard', app).hidden = b.dataset.type !== 'ersetzen';
+  }));
+  if (locked) return;
+  $('#saveH', app).addEventListener('click', () => {
+    const v = (id) => ($('#' + id, app).value || '').trim();
+    const type = $('[data-type].on', app).dataset.type;
+    if (!v('name')) { toast('Bitte „Was?“ ausfüllen'); $('#name', app).focus(); return; }
+    if (!v('lv_baseline')) { toast('Ohne Baseline geht es nicht'); $('#lv_baseline', app).focus(); return; }
+    if (type === 'ersetzen' && (!v('r_func') || !v('r_sub'))) { toast('Beim Ersetzen: Funktion und Ersatz eintragen'); return; }
+    const data = { name: v('name'), type, when: v('when'), alt: v('alt'), where: v('where'), tool: v('tool'), dod: v('dod'), reward: v('reward'),
+      levels: { baseline: v('lv_baseline'), normal: v('lv_normal'), stretch: v('lv_stretch') },
+      replace: type === 'ersetzen' ? { old: v('r_old'), func: v('r_func'), trigger: v('r_trigger'), substitute: v('r_sub') } : {},
+      fixedOn: dkey(today()) };
+    if (existing) Object.assign(existing, data);
+    else S.habits.push(Object.assign({ id: uid(), status: 'aktiv', created: dkey(today()) }, data));
+    save();
+    toast(S.settings.planDay != null ? 'Festgelegt bis ' + DAYS[S.settings.planDay] : 'Festgelegt – wähle noch deinen Planungstag');
+    go(S.settings.planDay != null ? 'heute' : 'settings');
+  });
+  if (existing) {
+    $('#pause', app).addEventListener('click', () => { existing.status = existing.status === 'pausiert' ? 'aktiv' : 'pausiert'; save(); go('gewohnheiten'); });
+    $('#archive', app).addEventListener('click', () => { existing.status = 'archiviert'; save(); go('gewohnheiten'); });
+  }
+}
+
+/* ---------- Abend-Reflexion (Prinzip 3) ---------- */
+function renderReflexion(app){
+  const k = dkey(today());
+  const r = S.reflections[k] || { prompts: {} };
+  const ta = (id, label, val, ph) => '<div class="field"><label for="' + id + '" style="font-size:13px;color:var(--ink)">' + label + '</label><textarea id="' + id + '" rows="2" placeholder="' + esc(ph) + '">' + esc(val || '') + '</textarea></div>';
+  let html = '<div><div class="sub">' + esc(fmtLong(today())) + ' · 2 Minuten</div><h1>Abend-Reflexion</h1></div>' +
+    '<p class="lead">Genau eine kleine Anpassung für morgen. Nicht den ganzen Plan umwerfen.</p>' +
+    '<div class="card">' + ta('worked', '1. Was hat funktioniert?', r.worked, 'Deine Antwort') + ta('broke', '2. Was ist kaputtgegangen?', r.broke, 'Deine Antwort') + ta('adjust', '3. Kleinste Anpassung für morgen', r.adjust, 'Genau eine Änderung') + '</div>';
+  html += '<div class="card"><span class="sub" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Eigene Selbst-Prompts</span>';
+  S.prompts.forEach((p) => { html += ta('p_' + p.id, esc(p.text), (r.prompts || {})[p.id], 'Deine Antwort'); });
+  html += '<div class="prompt-row"><input id="newPrompt" placeholder="Neue eigene Frage" aria-label="Neue eigene Frage"><button type="button" class="btn sec small" id="addPrompt">Hinzufügen</button></div>';
+  if (S.prompts.length) html += '<button type="button" class="link" id="managePrompts" style="align-self:flex-start">Fragen verwalten</button>';
+  html += '</div><button type="button" class="btn" id="saveR">Reflexion abschließen</button>';
+  const last = Object.keys(S.reflections).filter((x) => x < k && S.reflections[x].adjust).sort().pop();
+  if (last) html += '<div class="card"><span class="sub">Deine Anpassung vom ' + esc(fmtShort(parseKey(last))) + '</span><p style="font-size:14px;line-height:1.45">' + esc(S.reflections[last].adjust) + '</p></div>';
+  app.innerHTML = html;
+  const collect = () => {
+    const v = (id) => ($('#' + id, app) ? $('#' + id, app).value.trim() : '');
+    const prompts = {}; S.prompts.forEach((p) => { prompts[p.id] = v('p_' + p.id); });
+    S.reflections[k] = { worked: v('worked'), broke: v('broke'), adjust: v('adjust'), prompts };
+  };
+  $('#addPrompt', app).addEventListener('click', () => {
+    const t = $('#newPrompt', app).value.trim(); if (!t) return;
+    collect(); S.prompts.push({ id: uid(), text: t }); save(); render();
+  });
+  if ($('#managePrompts', app)) $('#managePrompts', app).addEventListener('click', () => go('settings'));
+  $('#saveR', app).addEventListener('click', () => { collect(); save(); toast('Reflexion gespeichert'); });
+}
+
+/* ---------- Wochen-Audit (Prinzip 5) ---------- */
+function weekStats(h, mon){
+  const t = today(); const start = startOf(h);
+  let planned = 0, met = 0, missed = 0; const cells = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i); const k = dkey(d); const lv = levelOf(h.id, k);
+    let cls = '', mark = '', title = 'Nicht geplant';
+    if (d >= start && d <= t) {
+      if (lv) { planned++; met++; cls = lv; mark = '✓'; title = LEVELS.find((l) => l[0] === lv)[1]; }
+      else if (d < t) { planned++; missed++; cls = 'missed'; mark = '–'; title = 'Verpasst'; }
+      else { title = 'Heute offen'; }
+    }
+    cells.push({ cls, mark, title });
+  }
+  return { planned, met, missed, cells };
+}
+function renderWoche(app){
+  const mon = addDays(monday(today()), view.weekOffset * 7);
+  const sun = addDays(mon, 6);
+  const isCurrent = view.weekOffset === 0;
+  const hs = S.habits.filter((h) => h.status !== 'archiviert' && startOf(h) <= sun);
+  const stats = hs.map((h) => ({ h, s: weekStats(h, mon) }));
+  const wins = stats.filter((x) => x.s.planned > 0 && x.s.missed === 0).length;
+  let html = '<div class="head"><div><div class="sub">KW ' + isoWeek(mon) + ' · ' + esc(fmtShort(mon)) + '–' + esc(fmtShort(sun)) + '</div><h1>Wochen-Audit</h1></div>' +
+    '<div style="display:flex;gap:6px"><button type="button" class="icon-btn" id="prev" aria-label="Vorige Woche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+    '<button type="button" class="icon-btn" id="next" aria-label="Nächste Woche"' + (isCurrent ? ' disabled style="opacity:.4"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div></div>';
+  if (!hs.length) {
+    html += '<div class="card empty">Noch nichts auszuwerten.</div>';
+  } else {
+    html += '<div class="card" style="background:var(--ink);color:#fff;border-color:var(--ink)"><span style="font-family:var(--f-display);font-size:22px;font-weight:700">' + wins + ' von ' + hs.length + ' Wins' + (isCurrent ? ' bisher' : '') + '</span>' +
+      '<span style="font-size:13px;color:#D4D4DA;line-height:1.4">Win = Tagesminimum an allen geplanten Tagen, egal, was die Ergebnisse sagen.</span></div>';
+    html += '<div class="card"><div class="week"><span></span>';
+    ['Mo','Di','Mi','Do','Fr','Sa','So'].forEach((d, i) => { html += '<span class="day' + (dkey(addDays(mon, i)) === dkey(today()) ? ' today' : '') + '">' + d + '</span>'; });
+    html += '</div>';
+    stats.forEach(({ h, s }) => {
+      html += '<div class="week"><div><div style="font-size:13px;font-weight:600;overflow-wrap:anywhere">' + esc(h.name) + '</div><div class="meta" style="margin-top:1px">' + s.met + ' von ' + s.planned + ' Tagen</div></div>';
+      s.cells.forEach((c) => { html += '<span class="cell ' + c.cls + '" title="' + c.title + '" aria-label="' + c.title + '">' + c.mark + '</span>'; });
+      html += '</div>';
+    });
+    html += '<div class="legend"><span><i style="background:var(--lv-baseline)"></i>Baseline</span><span><i style="background:var(--lv-normal)"></i>Normal</span><span><i style="background:var(--lv-stretch)"></i>Stretch</span><span><i style="border:1px dashed #B5B3AC"></i>Verpasst</span></div></div>';
+    stats.filter((x) => x.s.missed >= 3).forEach(({ h, s }) => {
+      html += '<div class="hint"><b>Das System passt noch nicht ganz</b><span>' + esc(h.name) + ': Baseline an ' + s.missed + ' Tagen verpasst. Am Planungstag Uhrzeit oder Baseline anpassen?</span></div>';
+    });
+  }
+  app.innerHTML = html;
+  $('#prev', app).addEventListener('click', () => { view.weekOffset--; render(); });
+  $('#next', app).addEventListener('click', () => { if (view.weekOffset < 0) { view.weekOffset++; render(); } });
+}
+
+/* ---------- Einstellungen ---------- */
+function renderSettings(app){
+  let html = '<div class="head"><button type="button" class="icon-btn" id="back" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span class="sub">Einstellungen</span></div><h1>Einstellungen</h1>';
+  const pdLocked = S.settings.planDay != null && !isPlanDay();
+  html += '<div class="card"><span class="sec-title">Planungstag</span><p class="lead">Nur an diesem Tag lassen sich bestehende Gewohnheiten ändern.</p>' +
+    '<div class="field"><label for="planDay">Wochentag</label><select id="planDay"' + (pdLocked ? ' disabled' : '') + '><option value="">Bitte wählen</option>' +
+    [1,2,3,4,5,6,0].map((d) => '<option value="' + d + '"' + (String(S.settings.planDay) === String(d) ? ' selected' : '') + '>' + DAYS[d] + '</option>').join('') + '</select></div>' +
+    (pdLocked ? '<div class="lock">Auch der Planungstag lässt sich nur am Planungstag ändern.</div>' : '') + '</div>';
+  html += '<div class="card"><span class="sec-title">Eigene Selbst-Prompts</span>';
+  if (!S.prompts.length) html += '<p class="lead">Noch keine. Du legst sie in der Abend-Reflexion an.</p>';
+  S.prompts.forEach((p) => { html += '<div class="list-item"><span style="font-size:14px">' + esc(p.text) + '</span><button type="button" class="link danger" data-del="' + p.id + '">Entfernen</button></div>'; });
+  html += '</div>';
+  html += '<div class="card"><span class="sec-title">Daten</span><p class="lead">Alles liegt nur in diesem Browser auf diesem Gerät. Sichere es ab und zu als Datei.</p>' +
+    '<div class="grid2"><button type="button" class="btn sec" id="export">Exportieren</button><button type="button" class="btn sec" id="importBtn">Importieren</button></div><input type="file" id="importFile" accept="application/json" hidden></div>';
+  app.innerHTML = html;
+  $('#back', app).addEventListener('click', () => go('gewohnheiten'));
+  $('#planDay', app).addEventListener('change', (e) => { S.settings.planDay = e.target.value === '' ? null : Number(e.target.value); save(); toast('Planungstag gespeichert'); });
+  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { S.prompts = S.prompts.filter((p) => p.id !== b.dataset.del); save(); render(); }));
+  $('#export', app).addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'konsistenz-' + dkey(today()) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('#importBtn', app).addEventListener('click', () => $('#importFile', app).click());
+  $('#importFile', app).addEventListener('change', (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    file.text().then((t) => { const d = JSON.parse(t); if (!Array.isArray(d.habits)) throw new Error(); S = Object.assign(blank(), d); save(); toast('Import fertig'); render(); })
+      .catch(() => toast('Datei konnte nicht gelesen werden'));
+  });
+}
+
+render();
+if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); }
+</script>
+</body>
+</html>

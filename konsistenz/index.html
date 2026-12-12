@@ -115,7 +115,7 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 <script>
 'use strict';
 const KEY = 'konsistenz-v1';
-const APP_VERSION = '10';
+const APP_VERSION = '11';
 const LEVELS = [['baseline','Baseline'],['normal','Normal'],['stretch','Stretch']];
 const DAYS = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const FUNCS = ['Erleichterung','Flucht','Belohnung','Übergang','Sonstiges'];
@@ -155,7 +155,7 @@ async function ghPush(){
     if (head.status === 404 && !(await repoExists())) throw new Error('Repo nicht gefunden');
     const sha = head.ok ? (await head.json()).sha : undefined;
     const res = await ghReq('PUT', { message: 'Sicherung ' + new Date().toISOString(), content, sha });
-    if (res.ok) { const c = ghCfg(); c.last = new Date().toISOString(); ghSetCfg(c); return true; }
+    if (res.ok) { const c = ghCfg(); c.last = new Date().toISOString(); ghSetCfg(c); ghState = ''; return true; }
     if (res.status !== 409 && res.status !== 422) throw new Error('GitHub-Fehler ' + res.status);
   }
   throw new Error('GitHub-Konflikt');
@@ -519,7 +519,7 @@ function renderSettings(app){
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { toast('Bitte Repo und Schlüssel eintragen'); return; }
     ghSetCfg(Object.assign(ghCfg(), { repo, token }));
     toast('Sichere …');
-    ghPush().then(() => { toast('Auf GitHub gesichert'); render(); }).catch((e) => { toast(e.message); render(); });
+    ghPush().then(() => { toast('Auf GitHub gesichert'); render(); }).catch((e) => { ghState = 'Fehler: ' + e.message; toast(e.message); render(); });
   });
   $('#ghLoad', app).addEventListener('click', () => {
     if (!ghReady()) { toast('Erst Repo und Schlüssel speichern'); return; }

@@ -1,4 +1,4 @@
-const CACHE = 'konsistenz-v9';
+const CACHE = 'konsistenz-v10';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -8,6 +8,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).hostname === 'api.github.com') return;
   e.respondWith(
     fetch(new URL(e.request.url).origin === self.location.origin ? new Request(e.request, { cache: 'no-cache' }) : e.request).then(res => {
       if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }

@@ -115,7 +115,7 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 <script>
 'use strict';
 const KEY = 'konsistenz-v1';
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 const LEVELS = [['baseline','Baseline'],['normal','Normal'],['stretch','Stretch']];
 const DAYS = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const FUNCS = ['Erleichterung','Flucht','Belohnung','Übergang','Sonstiges'];
@@ -127,7 +127,62 @@ function load(){
   catch (e) { return blank(); }
 }
 let S = load();
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern nicht möglich'); } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern nicht möglich'); } ghSchedule(); }
+
+/* ---------- GitHub-Sicherung (Zugang bleibt nur auf diesem Gerät, nie in der Sicherung) ---------- */
+const GH_KEY = 'konsistenz-github';
+const GH_PATH = 'daten.json';
+function ghCfg(){ try { return JSON.parse(localStorage.getItem(GH_KEY)) || {}; } catch (e) { return {}; } }
+function ghSetCfg(c){ try { localStorage.setItem(GH_KEY, JSON.stringify(c)); } catch (e) {} }
+const ghReady = () => { const c = ghCfg(); return !!(c.repo && c.token); };
+function b64enc(str){ const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach((x) => { bin += String.fromCharCode(x); }); return btoa(bin); }
+function b64dec(b64){ const bin = atob(b64.replace(/\n/g, '')); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new TextDecoder().decode(bytes); }
+async function ghReq(method, body){
+  const c = ghCfg();
+  const res = await fetch('https://api.github.com/repos/' + c.repo + '/contents/' + GH_PATH, {
+    method, cache: 'no-store',
+    headers: { 'Authorization': 'Bearer ' + c.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return res;
+}
+async function ghPush(){
+  if (!ghReady()) return false;
+  const content = b64enc(JSON.stringify(S, null, 2));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const head = await ghReq('GET');
+    if (head.status === 401 || head.status === 403) throw new Error('Zugang abgelehnt – Schlüssel prüfen');
+    if (head.status === 404 && !(await repoExists())) throw new Error('Repo nicht gefunden');
+    const sha = head.ok ? (await head.json()).sha : undefined;
+    const res = await ghReq('PUT', { message: 'Sicherung ' + new Date().toISOString(), content, sha });
+    if (res.ok) { const c = ghCfg(); c.last = new Date().toISOString(); ghSetCfg(c); return true; }
+    if (res.status !== 409 && res.status !== 422) throw new Error('GitHub-Fehler ' + res.status);
+  }
+  throw new Error('GitHub-Konflikt');
+}
+async function repoExists(){
+  const c = ghCfg();
+  const r = await fetch('https://api.github.com/repos/' + c.repo, { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + c.token, 'Accept': 'application/vnd.github+json' } });
+  return r.ok;
+}
+async function ghPull(){
+  const res = await ghReq('GET');
+  if (res.status === 404) throw new Error('Noch keine Sicherung auf GitHub');
+  if (!res.ok) throw new Error('GitHub-Fehler ' + res.status);
+  const d = JSON.parse(b64dec((await res.json()).content));
+  if (!Array.isArray(d.habits)) throw new Error('Sicherung ungültig');
+  return d;
+}
+let ghTimer = null, ghState = '';
+function ghSchedule(){
+  if (!ghReady()) return;
+  clearTimeout(ghTimer);
+  ghTimer = setTimeout(() => {
+    ghState = 'läuft';
+    ghPush().then(() => { ghState = ''; }).catch((e) => { ghState = 'Fehler: ' + e.message; toast('GitHub-Sicherung fehlgeschlagen'); });
+  }, 2500);
+}
+function fmtStamp(iso){ if (!iso) return 'noch nie'; const d = new Date(iso); return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }) + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'; }
 
 /* ---------- Hilfen ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -172,7 +227,7 @@ function renderHeute(app){
   let html = '<div class="head"><div><div class="sub">' + esc(fmtLong(today())) + '</div><h1>Heute</h1></div>' +
     (hs.length ? '<div style="text-align:right"><div class="sub">Erledigt</div><div style="font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--accent)">' + doneCount + ' / ' + hs.length + '</div></div>' : '') + '</div>';
   if (!hs.length){
-    html += '<div class="card empty">Noch keine Gewohnheit angelegt.<br>Lege deine erste an – mit Baseline für schlechte Tage.</div>';
+    html += '<div class="card empty">Noch keine Gewohnheit angelegt.<br>Lege deine erste an – mit Baseline für schlechte Tage.' + (ghReady() ? '<br><br>Oder hole deine Sicherung: Gewohnheiten → Zahnrad → Von GitHub laden.' : '<br><br>Schon Daten woanders? Gewohnheiten → Zahnrad → Importieren.') + '</div>';
   } else {
     html += '<p class="lead">Jede Stufe zählt. Baseline ist ein Erfolg, kein Versagen.</p>';
     hs.forEach((h) => {
@@ -439,6 +494,13 @@ function renderSettings(app){
   html += '<div class="card"><span class="sec-title">Eigene Selbst-Prompts</span>';
   html += '<p class="lead">' + (S.prompts.length ? S.prompts.length + ' eigene Fragen.' : 'Noch keine.') + '</p><button type="button" class="btn sec" id="toFragen">Fragen verwalten</button>';
   html += '</div>';
+  const gc = ghCfg();
+  html += '<div class="card"><span class="sec-title">GitHub-Sicherung</span><p class="lead">Sichert automatisch nach jeder Änderung in dein privates Repo (Datei ' + GH_PATH + '). Der Zugangsschlüssel bleibt nur auf diesem Gerät.</p>' +
+    '<div class="field"><label for="ghRepo">Repo (Benutzer/Repo)</label><input id="ghRepo" value="' + esc(gc.repo || '') + '" placeholder="Benutzer/Repo" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+    '<div class="field"><label for="ghToken">Zugangsschlüssel (Token)</label><input id="ghToken" type="password" value="' + esc(gc.token || '') + '" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+    '<p class="sub">Zuletzt gesichert: ' + esc(fmtStamp(gc.last)) + (ghState ? ' · ' + esc(ghState) : '') + '</p>' +
+    '<div class="grid2"><button type="button" class="btn sec" id="ghSave">Speichern &amp; sichern</button><button type="button" class="btn sec" id="ghLoad">' + (view.ghAsk ? 'Wirklich laden?' : 'Von GitHub laden') + '</button></div>' +
+    (view.ghAsk ? '<p class="sub">Laden ersetzt alle Daten auf diesem Gerät durch die Sicherung von GitHub.</p>' : '') + '</div>';
   html += '<p class="sub" style="text-align:center">App-Version ' + APP_VERSION + '</p>';
   html += '<div class="card"><span class="sec-title">Daten</span><p class="lead">Alles liegt nur in diesem Browser auf diesem Gerät. Sichere es ab und zu als Datei.</p>' +
     '<div class="grid2"><button type="button" class="btn sec" id="export">Exportieren</button><button type="button" class="btn sec" id="importBtn">Importieren</button></div><input type="file" id="importFile" accept="application/json" hidden></div>';
@@ -450,6 +512,21 @@ function renderSettings(app){
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'konsistenz-' + dkey(today()) + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('#ghSave', app).addEventListener('click', () => {
+    const repo = $('#ghRepo', app).value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+    const token = $('#ghToken', app).value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { toast('Bitte Repo und Schlüssel eintragen'); return; }
+    ghSetCfg(Object.assign(ghCfg(), { repo, token }));
+    toast('Sichere …');
+    ghPush().then(() => { toast('Auf GitHub gesichert'); render(); }).catch((e) => { toast(e.message); render(); });
+  });
+  $('#ghLoad', app).addEventListener('click', () => {
+    if (!ghReady()) { toast('Erst Repo und Schlüssel speichern'); return; }
+    if (!view.ghAsk) { view.ghAsk = true; render(); return; }
+    view.ghAsk = false;
+    ghPull().then((d) => { S = Object.assign(blank(), d); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} toast('Von GitHub geladen'); render(); })
+      .catch((e) => { toast(e.message); render(); });
   });
   $('#importBtn', app).addEventListener('click', () => $('#importFile', app).click());
   $('#importFile', app).addEventListener('change', (e) => {
